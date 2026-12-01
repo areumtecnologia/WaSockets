@@ -222,8 +222,11 @@ export interface WaClientOptions {
     keepAlivePresenceIntervalMs?: number
     logger?: any
     store?: BaseStorageAdapter | any
+    storageType?: 'memory' | 'file'
+    storageOptions?: { basePath?: string; storePath?: string; maxMessages?: number; ttl?: number; [key: string]: any }
     historySyncLastMessageOnly?: boolean
     historySyncFilterStatus?: 'all' | 'read' | 'unread' | string
+    historySyncOptions?: { lastMessageOnly?: boolean; filterStatus?: 'all' | 'read' | 'unread' | string }
     historyOptions?: { lastMessageOnly?: boolean; filterStatus?: 'all' | 'read' | 'unread' | string }
 }
 
@@ -248,7 +251,7 @@ export declare class MemoryStorageAdapter extends BaseStorageAdapter {
 
 export declare class FileStorageAdapter extends BaseStorageAdapter {
     basePath: string
-    constructor(options?: { basePath?: string })
+    constructor(options?: { basePath?: string; storePath?: string })
     saveMessage(chatId: string, message: any): Promise<void>
     getMessage(chatId: string, messageId: string): Promise<any>
     getMessages(chatId: string, options?: { limit?: number }): Promise<any[]>
@@ -456,6 +459,9 @@ export declare class MessageContext {
     react(emoji: string): Promise<proto.WebMessageInfo | undefined>
     removeReaction(): Promise<proto.WebMessageInfo | undefined>
     delete(): Promise<proto.WebMessageInfo | undefined>
+    edit(newText: string): Promise<proto.WebMessageInfo | undefined>
+    star(): Promise<any>
+    unstar(): Promise<any>
     markRead(): Promise<void>
     forward(targetJid: string, options?: MiscMessageGenerationOptions): Promise<proto.WebMessageInfo | undefined>
     pin(durationInSeconds?: number): Promise<any>
@@ -657,6 +663,8 @@ export declare class MessageManager {
     getAttachments(messageOrContext: any, options?: any): Promise<AttachmentHelpers | null>
     pin(jid: string, messageKey: proto.IMessageKey, durationSeconds?: number): Promise<any>
     unpin(jid: string, messageKey: proto.IMessageKey): Promise<any>
+    star(jid: string, messageKey: proto.IMessageKey, starred?: boolean): Promise<any>
+    unstar(jid: string, messageKey: proto.IMessageKey): Promise<any>
     getMessages(oldMsg: any, limit?: number): Promise<any>
 }
 

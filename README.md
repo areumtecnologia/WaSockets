@@ -600,6 +600,16 @@ interface WaClientOptions {
     loggerLevel?: string;
     /** Mantém presença 'available' periodicamente (30s) quando markOnlineOnConnect=true */
     keepAlivePresence?: boolean;
+    /** Intervalo em ms do keep-alive de presença - Padrão: 30000 */
+    keepAlivePresenceIntervalMs?: number;
+    /** Instância customizada de StorageAdapter (substitui storageType) */
+    store?: any;
+    /** Tipo de armazenamento integrado - Padrão: 'memory' */
+    storageType?: 'memory' | 'file';
+    /** Opções do storage ('storePath'/'basePath' para file, 'maxMessages'/'ttl' para memory) */
+    storageOptions?: { basePath?: string; storePath?: string; maxMessages?: number; ttl?: number; [key: string]: any };
+    /** Filtros de sincronização de histórico */
+    historySyncOptions?: { lastMessageOnly?: boolean; filterStatus?: 'all' | 'read' | 'unread' };
     /** Sobrescrever ou adicionar opções do makeWASocket subjacente */
     socketOptions?: any;
     /** Logger customizado (compatível com Pino ou Console) */
