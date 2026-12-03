@@ -26,9 +26,9 @@ O **WaSockets** foi criado para resolver problemas crônicos de estabilidade e a
 | :--- | :--- | :--- |
 | **Criptografia & Sessão** | Correção de descriptografia em grupos (`pn/lid mismatch`) | Corrige a falha crítica que impedia a descriptografia correta de mensagens quando a identidade de um participante alternava entre o número de telefone (PN) e o ID interno (LID). |
 | **Criptografia & Sessão** | Descriptografia robusta de Enquetes/Eventos | Resolve o erro AES-GCM `Unsupported state or unable to authenticate data` garantindo que o autor original seja extraído do objeto de mensagem persistido. |
-| **Arquitetura & Performance** | Substituição Definitiva do UnityChat | Drop-in replacement transparente do @areumtecnologia/unitychat na abstração WaClient: suporta todos os 25+ eventos legados com despacho zero-overhead, aliases em todos os managers e método itsMe(). |
-| **Arquitetura & Performance** | ContactManager com Cache LRU Reativo | Elimina o gargalo crítico do UnityChat (que fazia 4 chamadas de rede bloqueantes por mensagem recebida). Normalização instantânea de contatos (1)$ sem congelamento de event loop. |
-| **Arquitetura & Performance** | StorageAdapter & HistoryEngine Cooperativo | Armazenamento modular (MemoryStorageAdapter e FileStorageAdapter atômico) e sincronização de histórico não-bloqueante em batches de 50 via setImmediate, com injeção automática de getMessage para decodificação perfeita. |
+| **Arquitetura & Performance** | Camada de Alto Nível `WaClient` | Abstração completa com 14 submódulos especializados, despacho de eventos zero-overhead, `getStatus()`, `requestPairingCode()` e método `itsMe()`. |
+| **Arquitetura & Performance** | `ContactManager` com Cache LRU Reativo | Normalização instantânea de contatos $O(1)$ via cache LRU (5.000 itens / 24h) sem chamadas bloqueantes de rede por mensagem recebida. |
+| **Arquitetura & Performance** | `HybridStorageAdapter` (`store: 'smart'`) & `HistoryEngine` | Armazenamento híbrido padrão: RAM LRU para mensagens comuns + disco seletivo atômico (`crypto_store.json`) para enquetes, eventos (`messageSecret`) e retries Signal, além de modos `'memory'` e `'file'`. |
 | **Estabilidade** | Versão Web Estabilizada | Integração com o protocolo Web `v2.3000.1038819500` e restauração da função `fetchLatestWaWebVersion` para buscar sempre a versão de compatibilidade mais recente e funcional do WhatsApp. |
 | **Eventos** | Buffer de Eventos Corrigido | Adicionada a propriedade `shouldIncrementChatUnread` no buffer de eventos para garantir um controle preciso e confiável de mensagens não lidas no chat. |
 | **Segurança** | Sessões de Autenticação Seguras | Remoção de adaptadores de autenticação inseguros/obsoletos (arquivo único ou MongoDB que causavam corrupção de estado), unificando e otimizando o uso do `useMultiFileAuthState`. |
@@ -160,7 +160,7 @@ const { WaClient, Events } = require('@areumtecnologia/wasockets/client');
 // 1. Inicializa o cliente com configurações simplificadas
 const client = new WaClient({
     sessionName: 'atendimento-sac',
-    dataPath: './sessions',
+    dataPath: 'data/sessions',
     printQRInTerminal: true,
     restartOnClose: true
 });

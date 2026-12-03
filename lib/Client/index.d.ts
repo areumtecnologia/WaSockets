@@ -222,9 +222,22 @@ export interface WaClientOptions {
     keepAlivePresence?: boolean
     keepAlivePresenceIntervalMs?: number
     logger?: any
-    store?: BaseStorageAdapter | any
-    storageType?: 'memory' | 'file'
-    storageOptions?: { basePath?: string; storePath?: string; maxMessages?: number; ttl?: number; [key: string]: any }
+    store?: 'smart' | 'memory' | 'file' | BaseStorageAdapter | any
+    storageType?: 'smart' | 'memory' | 'file'
+    storageOptions?: {
+        basePath?: string
+        storePath?: string
+        fileName?: string
+        maxMessages?: number
+        ttl?: number
+        secretTtlMs?: number
+        retryTtlMs?: number
+        maxSecrets?: number
+        maxRetries?: number
+        persistOutboundRetries?: boolean
+        flushDelayMs?: number
+        [key: string]: any
+    }
     historySyncLastMessageOnly?: boolean
     historySyncFilterStatus?: 'all' | 'read' | 'unread' | string
     historySyncOptions?: { lastMessageOnly?: boolean; filterStatus?: 'all' | 'read' | 'unread' | string }
@@ -252,12 +265,41 @@ export declare class MemoryStorageAdapter extends BaseStorageAdapter {
 
 export declare class FileStorageAdapter extends BaseStorageAdapter {
     basePath: string
-    constructor(options?: { basePath?: string; storePath?: string })
+    constructor(options?: { basePath?: string; storePath?: string; maxMessagesPerChat?: number; maxCachedChats?: number; flushDelayMs?: number })
     saveMessage(chatId: string, message: any): Promise<void>
+    saveMessagesBatch(chatId: string, messages: any[]): Promise<void>
     getMessage(chatId: string, messageId: string): Promise<any>
     getMessages(chatId: string, options?: { limit?: number }): Promise<any[]>
     deleteMessage(chatId: string, messageId: string): Promise<void>
     clear(chatId?: string): Promise<void>
+    flush(): Promise<void>
+}
+
+export declare class HybridStorageAdapter extends BaseStorageAdapter {
+    basePath: string
+    filePath: string
+    memory: MemoryStorageAdapter
+    constructor(options?: {
+        basePath?: string
+        storePath?: string
+        fileName?: string
+        maxMessages?: number
+        ttl?: number
+        secretTtlMs?: number
+        retryTtlMs?: number
+        maxSecrets?: number
+        maxRetries?: number
+        persistOutboundRetries?: boolean
+        flushDelayMs?: number
+    })
+    saveMessage(chatId: string, message: any): Promise<void>
+    saveMessagesBatch(chatId: string, messages: any[]): Promise<void>
+    getMessage(chatId: string, messageId: string): Promise<any>
+    getMessages(chatId: string, options?: { limit?: number }): Promise<any[]>
+    deleteMessage(chatId: string, messageId: string): Promise<void>
+    clear(chatId?: string): Promise<void>
+    flush(): Promise<void>
+    getDiskStats(): { secretsCount: number; retriesCount: number; totalDiskEntries: number; filePath: string }
 }
 
 export declare class HistoryEngine {
@@ -780,7 +822,7 @@ export declare class ChannelManager {
     constructor(client: WaClient)
     create(name: string, description?: string, picture?: string | Buffer | any): Promise<any>
     delete(channelJid: string): Promise<any>
-    getMetadata(channelJidOrInvite: string): Promise<any>
+    getMetadata(channelJidOrInvite: string, forceRefresh?: boolean): Promise<any>
     subscribe(channelJid: string): Promise<any>
     follow(channelJid: string): Promise<any>
     unsubscribe(channelJid: string): Promise<any>
@@ -959,6 +1001,7 @@ export declare class ContactManager {
     client: WaClient
     cache: any
     constructor(client: WaClient, options?: { maxContacts?: number; ttl?: number })
+    readonly size: number
     get(jid: string): NormalizedContact | null
     set(jid: string, contact: Partial<NormalizedContact> | any): void
     getAll(): NormalizedContact[]
