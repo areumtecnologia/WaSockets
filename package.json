@@ -24,6 +24,16 @@
       "types": "./lib/Client/index.d.ts",
       "require": "./lib/Client/index.js",
       "default": "./lib/Client/index.js"
+    },
+    "./voip-bridge": {
+      "types": "./lib/VoIP/bridge/index.d.ts",
+      "require": "./lib/VoIP/bridge/index.js",
+      "default": "./lib/VoIP/bridge/index.js"
+    },
+    "./voip-browser": {
+      "types": "./lib/VoIP/browser/index.d.ts",
+      "require": "./lib/VoIP/browser/index.js",
+      "default": "./lib/VoIP/browser/index.js"
     }
   },
   "publishConfig": {

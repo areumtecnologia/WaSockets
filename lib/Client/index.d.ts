@@ -28,6 +28,7 @@ export declare const Events: {
     readonly CALL_INCOMING: 'call.incoming'
     readonly CALL: 'call.incoming'
     readonly CALL_STATUS: 'call.status'
+    readonly CALL_UPDATED: 'call.updated'
     readonly GROUP_PARTICIPANTS_UPDATE: 'group.participants.update'
     readonly GROUP_UPDATE: 'group.update'
     readonly GROUPS_UPDATE: 'group.update'
@@ -305,23 +306,101 @@ export declare class MediaObject {
     getAttachments(options?: any): Promise<AttachmentHelpers>
 }
 
-export declare class CallContext {
+export interface ScreenMonitorInfo {
+    index: number
+    id: string
+    name: string
+    deviceName: string
+    primary: boolean
+    x: number
+    y: number
+    width: number
+    height: number
+    avIndex?: number
+}
+
+export interface CallVideoState {
+    isVideo: boolean
+    localVideoEnabled: boolean
+    remoteVideoEnabled: boolean
+    paused: boolean
+    mode: 'audio' | 'video'
+    source: string
+}
+
+export interface CallSummary {
+    callId: string
+    direction: string
+    peer?: any | null
+    target: string
+    isVideo: boolean
+    reason: string
+    startTime: number
+    connectedTime: number | null
+    endedTime?: number
+    totalDuration?: number
+    talkDuration?: number
+    packetsSent?: number
+    packetsReceived?: number
+    videoFramesSent?: number
+    videoFramesReceived?: number
+    recordingPath?: string | null
+}
+
+export declare class CallContext extends EventEmitter {
     client: WaClient
     raw: any
     id: string
+    callId: string
     from: string
     fromNumber: string
+    direction: string
     isVideo: boolean
     status: string
     startTime: number
+    connectedTime: number | null
+    rawNode: any | null
     instance: any | null
 
     constructor(client: WaClient, callData: any, activeCallInstance?: any)
 
-    accept(options?: { isVideo?: boolean; durationMs?: number; audioSource?: any }): Promise<any>
+    get isConnected(): boolean
+    get isEnded(): boolean
+    get isLocalVideoEnabled(): boolean
+    get isRemoteVideoEnabled(): boolean
+    get isSharingScreen(): boolean
+    get activeScreenMonitor(): ScreenMonitorInfo | null
+    get isRecording(): boolean
+    get recordingPath(): string | null
+
+    accept(options?: { isVideo?: boolean; audioOnly?: boolean; durationMs?: number; audioSource?: any }): Promise<any>
     reject(reason?: number | string): Promise<void>
     hangup(): Promise<void>
+    end(): Promise<void>
+    mute(muted: boolean): any
     playAudio(audioPathOrBuffer: string | Buffer): Promise<any>
+    pushAudio(audioData: Float32Array | Int16Array | Buffer | number[], options?: any): void
+    pushVideo(frameBuffer: Uint8Array | Buffer, width: number, height: number): void
+    pushVideoRgba(rgbaBuffer: Uint8Array | Uint8ClampedArray | Buffer, width: number, height: number): void
+    enableVideo(): CallVideoState | undefined
+    upgradeToVideo(): CallVideoState | undefined
+    disableVideo(): CallVideoState | undefined
+    downgradeToAudio(): CallVideoState | undefined
+    toggleVideo(enabled?: boolean): CallVideoState | undefined
+    acceptVideoUpgrade(peerJid?: string): CallVideoState | undefined
+    rejectVideoUpgrade(): any
+    pauseVideo(): void
+    resumeVideo(): void
+    startScreenShare(options?: { fps?: number; width?: number; height?: number; monitorIndex?: number | string; monitor?: ScreenMonitorInfo; allMonitors?: boolean; screen?: string }): any
+    switchScreenMonitor(monitorOrIndex: number | string | ScreenMonitorInfo, options?: { fps?: number; width?: number; height?: number }): any
+    stopScreenShare(): void
+    recordToFile(filePath: string, options?: { source?: 'both' | 'rx' | 'tx' | 'mixed'; channels?: number; sampleRate?: number }): any
+    stopRecording(): void
+    getStats(): any
+    getSummary(reason?: string): CallSummary
+    getTelemetry(): any
+    toString(): string
+    toJSON(): Record<string, any>
 }
 
 export interface InteractiveReplyData {
@@ -794,7 +873,8 @@ export declare class VoipManager {
     callVideo(phoneNumber: string, options?: any): Promise<CallContext>
     get activeCall(): CallContext | null
     clearActiveCall(): void
-    acceptCall(callId: string, from: string, options?: any): Promise<any>
+    listScreens(forceRefresh?: boolean): Promise<ScreenMonitorInfo[]>
+    acceptCall(callId: string, from: string, options?: { isVideo?: boolean; audioOnly?: boolean; durationMs?: number; audioSource?: any }): Promise<CallContext>
     rejectCall(callId: string, from: string, reason?: number | string): Promise<void>
     reject(callOrId: { id: string; from: string } | string, fromOrReason?: string | number, reason?: number | string): Promise<void>
 }
@@ -985,6 +1065,30 @@ export declare class WaClient extends EventEmitter {
     on(event: 'call.incoming', listener: (call: CallContext) => void): this
     on(event: 'call', listener: (call: CallContext) => void): this
     on(event: 'call.status', listener: (calls: any[]) => void): this
+    on(event: 'call.updated', listener: (update: { callId: string; isVideo: boolean }) => void): this
+    listScreens(forceRefresh?: boolean): Promise<ScreenMonitorInfo[]>
+    requestPairingCode(phoneNumber: string): Promise<string>
+    getStatus(): {
+        sessionName: string
+        state: ConnectionStatusType
+        connected: boolean
+        isOnline: boolean
+        me: any | null
+        qr: string | null
+        qrDataUrl: string | null
+        activeCall: Record<string, any> | null
+    }
+    getFullStatus(options?: { includeScreens?: boolean; refreshScreens?: boolean }): Promise<{
+        sessionName: string
+        state: ConnectionStatusType
+        connected: boolean
+        isOnline: boolean
+        me: any | null
+        qr: string | null
+        qrDataUrl: string | null
+        activeCall: Record<string, any> | null
+        screens?: ScreenMonitorInfo[]
+    }>
     on(event: 'message.received', listener: (ctx: MessageContext, raw: proto.IWebMessageInfo) => void): this
     on(event: 'message_received', listener: (ctx: MessageContext, raw: proto.IWebMessageInfo) => void): this
     on(event: 'message.sent', listener: (ctx: MessageContext, raw: proto.IWebMessageInfo) => void): this

@@ -498,30 +498,43 @@ await client.sendEvent('120363000000000000@g.us', evento);
 
 ---
 
-### Controle de Chamadas VoIP (CallContext)
+### Controle de Chamadas VoIP, Vídeo, Screen Share & Ponte Realtime
 
-Gerencie chamadas ativas ou recebidas com facilidade via WebAssembly:
+Gerencie chamadas de voz/vídeo, troca dinâmica Áudio ↔ Vídeo, compartilhamento de tela multi-monitor e softphones web via WebAssembly (documentação técnica completa em [docs/VOIP_ENGINE_DOCUMENTATION.md](./docs/VOIP_ENGINE_DOCUMENTATION.md)):
 
 ```javascript
 const { Events } = require('@areumtecnologia/wasockets/client');
 
-// 1. Receber e atender chamada recebida
+// 1. Receber e atender chamada (com detecção automática de vídeo ou modo audioOnly)
 client.on(Events.CALL_INCOMING, async (call) => {
-    console.log(`Chamada recebida de: ${call.fromNumber}`);
+    console.log(`Chamada recebida de: ${call.fromNumber} (${call.isVideo ? 'Vídeo' : 'Voz'})`);
+    await call.accept({ isVideo: call.isVideo, audioSource: 'live' });
 
-    if (call.isVideo) {
-        await call.reject('Não aceitamos chamadas de vídeo');
-    } else {
-        await call.accept();
-        await call.playAudio('./audios/atendimento-ura.opus');
-    }
+    // Trocar áudio <-> vídeo durante a chamada ou responder a pedido remoto:
+    call.on('video:upgrade_request', () => {
+        // call.acceptVideoUpgrade(); ou call.rejectVideoUpgrade();
+    });
 });
 
-// 2. Realizar chamada ativa de voz ou vídeo
-const call = await client.voip.call('5511999999999');
-await call.playAudio('./alerta.opus');
-await call.hangup();
+// 2. Realizar chamada ativa, compartilhar monitor específico e trocar monitor ao vivo
+const screens = await client.listScreens();
+const call = await client.voip.call('5511999999999', { audioSource: 'live' });
+call.on('connected', () => {
+    call.enableVideo(); // upgrade voz -> vídeo
+    call.startScreenShare({ monitorIndex: screens[0]?.index ?? 0 }); // NV12 limpo 768x432
+    // call.switchScreenMonitor(1); // troca de monitor mantendo a chamada ativa
+});
+call.recordToFile('./chamada.wav', { source: 'both' }); // WAV estéreo RX+TX
+call.on('ended', (reason, summary) => console.log('Resumo:', summary));
 ```
+
+#### Entrypoints e Subpaths Disponíveis
+| Import | Conteúdo |
+| :--- | :--- |
+| `@areumtecnologia/wasockets` | `makeWASocket`, `WaClient`, `audioUtils`, `videoUtils`, `VoipRealtimeBridge`, `mountVoipBrowserAssets` e demais utilitários. |
+| `@areumtecnologia/wasockets/client` | Camada de alto nível `WaClient`, `Events`, `CallContext`, `MessageContext`, builders e adaptadores de armazenamento. |
+| `@areumtecnologia/wasockets/voip-bridge` | `VoipRealtimeBridge` / `createVoipRealtimeBridge(clientOrSock, io, opts)` para conectar `WaClient` ou `makeWASocket` a Socket.IO/WebSocket com reidratação automática. |
+| `@areumtecnologia/wasockets/voip-browser` | `mountVoipBrowserAssets(app, '/wasockets-voip')` e caminhos dos scripts reutilizáveis de navegador (`video-utils.js`, `audio-pipeline.js`, `video-pipeline.js`). |
 
 ---
 
@@ -554,7 +567,7 @@ O WaClient divide as operações em 14 módulos focados, acessíveis diretamente
 | Submódulo | Acesso | Descrição e Principais Métodos |
 | :--- | :--- | :--- |
 | **Mensagens** | `client.messages` | Envio de textos, mídias, álbuns (`sendAlbum`), enquetes (`sendPoll`), vCards, localizações, reações, encaminhamento (`forward`/`forwardMessage`), `sendMessage` e histórico (`getMessages`). |
-| **VoIP / Chamadas** | `client.voip` (`client.calls`) | Chamadas ativas de voz e vídeo (`call`/`callVideo`), controle de chamada em andamento (`activeCall`), atender (`acceptCall`) e rejeitar (`rejectCall`/`reject`). |
+| **VoIP / Chamadas** | `client.voip` (`client.calls`) | Chamadas de voz/vídeo (`call`/`callVideo`), troca mid-call Voz ↔ Vídeo (`toggleVideo`/`acceptVideoUpgrade`/`rejectVideoUpgrade`), screen share multi-monitor (`listScreens`/`startScreenShare`/`switchScreenMonitor`), gravação WAV estéreo e resumo (`getSummary`). |
 | **Grupos** | `client.groups` | Criar grupos, sair (`leave`), cache TTL de `getMetadata`, adicionar/remover/promover/rebaixar membros, convites, permissões e `mentionAll`. |
 | **Canais / Newsletters** | `client.channels` (`client.newsletters`) | Criação com foto (`create`), exclusão (`delete`), `updatePicture`, `update`, `updateReactionMode`, `mute(jid, duration)`, `follow`/`unfollow`, `listSubscribed` e reações. |
 | **Stories / Status** | `client.stories` | Publicação de Status/Stories (`send` com `sendMentions`, `backgroundColor` e `font`) e exclusão (`delete`). |
@@ -2106,8 +2119,15 @@ Para habilitar a depuração detalhada e ver o tráfego bruto do Websocket troca
 ```javascript
 const pino = require('pino')
 
+// Silenciar 100% dos logs (incluindo motor VoIP, sinalização, relay e workers WASM):
 const sock = makeWASocket({
-    logger: pino({ level: 'debug' })
+    logger: pino({ level: 'silent' })
+})
+
+// Habilitar depuração detalhada (ou forçar apenas logs VoIP com voip.enableLogs: true):
+const sockDebug = makeWASocket({
+    logger: pino({ level: 'debug' }),
+    voip: { autoInit: false, enableLogs: true }
 })
 ```
 
