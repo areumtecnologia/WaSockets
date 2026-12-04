@@ -621,8 +621,14 @@ interface WaClientOptions {
     storageType?: 'memory' | 'file';
     /** Opções do storage ('storePath'/'basePath' para file, 'maxMessages'/'ttl' para memory) */
     storageOptions?: { basePath?: string; storePath?: string; maxMessages?: number; ttl?: number; [key: string]: any };
-    /** Filtros de sincronização de histórico */
-    historySyncOptions?: { lastMessageOnly?: boolean; filterStatus?: 'all' | 'read' | 'unread' };
+    /** Filtros de sincronização de histórico (status, última mensagem e período) */
+    historySyncOptions?: {
+        lastMessageOnly?: boolean;
+        filterStatus?: 'all' | 'read' | 'unread';
+        startDate?: Date | number | string | null;
+        endDate?: Date | number | string | null;
+        maxAgeMs?: number | null;
+    };
     /** Sobrescrever ou adicionar opções do makeWASocket subjacente */
     socketOptions?: any;
     /** Logger customizado (compatível com Pino ou Console) */

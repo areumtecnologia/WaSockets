@@ -240,8 +240,23 @@ export interface WaClientOptions {
     }
     historySyncLastMessageOnly?: boolean
     historySyncFilterStatus?: 'all' | 'read' | 'unread' | string
-    historySyncOptions?: { lastMessageOnly?: boolean; filterStatus?: 'all' | 'read' | 'unread' | string }
-    historyOptions?: { lastMessageOnly?: boolean; filterStatus?: 'all' | 'read' | 'unread' | string }
+    historySyncStartDate?: Date | number | string | null
+    historySyncEndDate?: Date | number | string | null
+    historySyncMaxAgeMs?: number | null
+    historySyncOptions?: {
+        lastMessageOnly?: boolean
+        filterStatus?: 'all' | 'read' | 'unread' | string
+        startDate?: Date | number | string | null
+        endDate?: Date | number | string | null
+        maxAgeMs?: number | null
+    }
+    historyOptions?: {
+        lastMessageOnly?: boolean
+        filterStatus?: 'all' | 'read' | 'unread' | string
+        startDate?: Date | number | string | null
+        endDate?: Date | number | string | null
+        maxAgeMs?: number | null
+    }
 }
 
 export declare abstract class BaseStorageAdapter {
@@ -1065,13 +1080,22 @@ export declare class WaClient extends EventEmitter {
     store: BaseStorageAdapter | any
     historySyncLastMessageOnly: boolean
     historySyncFilterStatus: 'all' | 'read' | 'unread' | string
+    historySyncStartDate: Date | null
+    historySyncEndDate: Date | null
+    historySyncMaxAgeMs: number | null
 
     constructor(options?: WaClientOptions)
 
     connect(): Promise<this>
     disconnect(): Promise<void>
     logout(): Promise<void>
-    setHistorySyncOptions(options?: { lastMessageOnly?: boolean; filterStatus?: 'all' | 'read' | 'unread' | string }): void
+    setHistorySyncOptions(options?: {
+        lastMessageOnly?: boolean
+        filterStatus?: 'all' | 'read' | 'unread' | string
+        startDate?: Date | number | string | null
+        endDate?: Date | number | string | null
+        maxAgeMs?: number | null
+    }): void
 
     sendMessage(jid: string, content: AnyMessageContent, options?: MiscMessageGenerationOptions): Promise<proto.WebMessageInfo | undefined>
     sendInteractive(jid: string, interactiveOrBuilder: InteractiveMessage | any, options?: MiscMessageGenerationOptions): Promise<proto.WebMessageInfo | undefined>
