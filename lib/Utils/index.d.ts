@@ -8,6 +8,7 @@ export declare function useMultiFileAuthState(folder: string): Promise<{
     saveCreds: () => Promise<void>
 }>
 
+export declare function isQrTimeoutError(error: any): boolean
 export declare function shouldReconnect(error: any): boolean
 
 export declare const Browsers: {
