@@ -1052,6 +1052,34 @@ export declare class MessageNormalizer {
     static extractContextInfo(messageContent: any): proto.IContextInfo | null
 }
 
+export interface HistorySyncMeta {
+    isLatest?: boolean
+    syncType?: number
+    peerDataRequestSessionId?: string | null
+    progress?: number | null
+}
+
+export type HistorySyncMessage = MessageContext & {
+    isRead: boolean
+    isUnread: boolean
+}
+
+export interface HistorySyncChatEntry {
+    id: string
+    lid?: string | null
+    name: string
+    type?: 'personal' | 'group' | 'newsletter' | string
+    isGroup?: boolean
+    isNewsletter?: boolean
+    /** Messages grouped by chat in ascending chronological order (oldest -> newest) */
+    messages: HistorySyncMessage[]
+    /** Nested compatibility reference to the chat node (empty array on PUSH_NAME syncType === 4) */
+    chats: HistorySyncChatEntry[]
+    [key: string]: any
+}
+
+export type HistorySyncPayload = HistorySyncChatEntry[] & HistorySyncMeta
+
 export declare class WaClient extends EventEmitter {
     options: WaClientOptions
     status: ConnectionStatusType
@@ -1188,8 +1216,8 @@ export declare class WaClient extends EventEmitter {
     on(event: 'chat_update', listener: (update: ChatUpdateEvent) => void): this
     on(event: 'chat.delete', listener: (update: ChatDeleteEvent) => void): this
     on(event: 'chat_delete', listener: (update: ChatDeleteEvent) => void): this
-    on(event: 'history.sync', listener: (history: any[], meta?: any) => void): this
-    on(event: 'messages_history_sync_done', listener: (history: any[], meta?: any) => void): this
+    on(event: 'history.sync', listener: (history: HistorySyncPayload, meta?: HistorySyncMeta) => void): this
+    on(event: 'messages_history_sync_done', listener: (history: HistorySyncPayload, meta?: HistorySyncMeta) => void): this
     on(event: 'error', listener: (error: any) => void): this
     on(event: string | symbol, listener: (...args: any[]) => void): this
 }
