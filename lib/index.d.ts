@@ -164,17 +164,21 @@ export interface UserFacingSocketConfig {
 
 export interface WASocket {
     type: 'md'
-    // VoIP Calling (Direct WebAssembly Multi-Device)
+    // VoIP Calling (Direct WebAssembly Multi-Device & Web Calling)
     call(phoneNumber: string, options?: CallOptions): Promise<ActiveCall>
     callVideo(phoneNumber: string, options?: Omit<CallOptions, 'isVideo'>): Promise<ActiveCall>
-    acceptCall(callId: string, from?: string, options?: CallOptions): Promise<ActiveCall>
+    acceptCall(callId: string, from?: string, options?: CallOptions & { audioRate?: string }): Promise<ActiveCall | void>
     answerCall(callId: string, from?: string, options?: CallOptions): Promise<ActiveCall>
     activeCall: ActiveCall | null
     clearActiveCall(): void
     rejectCall(callId: string, from?: string, reason?: string | number): Promise<void>
+    getVoIPRelayTokens(): Promise<any>
+    offerCall(toJid: string, isVideo?: boolean): Promise<{ id: string, to: string, callKey: Buffer }>
+    terminateCall(callId: string, callFrom: string, reason?: string): Promise<void>
     voip: {
         getEngine(): Promise<any>
         destroy(): void
+        [key: string]: any
     }
 
     ws: any
@@ -226,14 +230,6 @@ export interface WASocket {
     reactToStatus(key: WAMessageKey, reaction?: string): Promise<string>
     sendEventResponse(jid: string, eventCreationMessageKey: WAMessageKey, response: string | number, extraGuestCount?: number): Promise<WAMessage | undefined>
     cancelEvent(jid: string, eventKey: WAMessageKey): Promise<WAMessage | undefined>
-
-    // Calls (VoIP & Web Calling)
-    voip: any
-    getVoIPRelayTokens(): Promise<any>
-    offerCall(toJid: string, isVideo?: boolean): Promise<{ id: string, to: string, callKey: Buffer }>
-    acceptCall(callId: string, callFrom: string, options?: { isVideo?: boolean, audioRate?: string }): Promise<void>
-    rejectCall(callId: string, callFrom: string, reason?: string | number): Promise<void>
-    terminateCall(callId: string, callFrom: string, reason?: string): Promise<void>
 
     // Chats & Contacts
     chatModify(mod: any, jid: string): Promise<void>

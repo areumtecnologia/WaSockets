@@ -1,6 +1,6 @@
 {
   "name": "@areumtecnologia/wasockets",
-  "version": "2.4.9",
+  "version": "2.4.10",
   "whatsappVersion": "2.3000.1057361855",
   "description": "Communication Library By areumtecnologia",
   "keywords": [],
@@ -58,50 +58,60 @@
   },
   "dependencies": {
     "@adiwajshing/keyed-db": "^0.2.4",
-    "@cacheable/node-cache": "^3.1.1",
+    "@cacheable/node-cache": "^3.1.3",
     "@hapi/boom": "^10.0.1",
     "@itsukichan/libsignal-node": "^1.0.1",
     "async-mutex": "^0.5.0",
     "audio-decode": "^3.12.0",
-    "cache-manager": "^7.2.9",
-    "fflate": "^0.8.3",
+    "cache-manager": "^7.2.12",
+    "fflate": "^0.8.4",
     "lodash": "^4.18.1",
-    "lru-cache": "^11.5.3",
-    "music-metadata": "^12.5.0",
+    "lru-cache": "^11.6.8",
+    "music-metadata": "^13.9.1",
     "p-queue": "^10.0.0",
     "pino": "^10.4.0",
     "protobufjs": "^8.8.1",
     "qrcode-terminal": "^0.12.0",
-    "unfurl.js": "^6.4.0",
-    "ws": "^8.23.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@itsukichan/eslint-config": "^1.0.0",
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "conventional-changelog-cli": "^5.0.0",
-    "eslint": "^10.15.0",
+    "eslint": "^10.17.0",
     "jest": "^30.5.2",
-    "jimp": "^1.6.1",
+    "jimp": "^2.4.0",
     "json": "^11.0.0",
     "open": "^11.0.4",
-    "release-it": "^21.1.2",
-    "ts-jest": "^29.4.15",
+    "release-it": "^21.3.0",
+    "ts-jest": "^29.4.16",
     "ts-node": "^10.9.2",
     "typedoc": "^0.28.20",
-    "typedoc-plugin-markdown": "^4.14.1",
-    "typescript": "^7.0.2"
+    "typedoc-plugin-markdown": "^4.14.2",
+    "typescript": "^7.1.2"
   },
   "peerDependencies": {
-    "jimp": "^1.6.1"
+    "jimp": "^1.7.0 || ^2.4.0"
   },
   "peerDependenciesMeta": {
     "jimp": {
       "optional": true
     }
   },
-  "packageManager": "yarn@1.22.22",
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": [
+      "<rootDir>/tests/*.test.js"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/tests/whatsapp-voip-dashboard/",
+      "/tests/baileys-caller-repo/",
+      "/tests/whatsapp-cloud-calling/"
+    ]
+  },
   "engines": {
     "node": ">=20.0.0"
   },
@@ -112,10 +122,15 @@
     "url": "https://github.com/areumtecnologia/WaSockets/issues"
   },
   "overrides": {
+    "basic-ftp": "^6.2.8",
+    "cross-spawn": "^7.1.2",
+    "glob": "^14.0.9",
     "ip": "^2.0.1",
     "js-yaml": "^4.1.1",
-    "undici": "^6.21.1",
+    "minimatch": "^11.0.28",
     "protobufjs": "^8.8.1",
+    "undici": "^6.21.1",
+    "zod": "^4.6.7",
     "ts-jest": {
       "typescript": "$typescript"
     },
@@ -124,10 +139,15 @@
     }
   },
   "resolutions": {
+    "basic-ftp": "^6.2.8",
+    "cross-spawn": "^7.1.2",
+    "glob": "^14.0.9",
     "ip": "^2.0.1",
     "js-yaml": "^4.1.1",
+    "minimatch": "^11.0.28",
+    "protobufjs": "^8.8.1",
     "undici": "^6.21.1",
-    "protobufjs": "^8.8.1"
+    "zod": "^4.6.7"
   },
   "optionalDependencies": {
     "@roamhq/wrtc": "^0.10.0"

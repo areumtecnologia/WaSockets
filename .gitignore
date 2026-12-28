@@ -1,7 +1,17 @@
 tests/
 docs/
 auth_info_baileys/
+data/
+sessions/
+scratch/
 .env
+.env.*
 .code-workspace
 node_modules
 WaSockets.code-workspace
+tests/proto/.session/
+tests/whatsapp-voip-dashboard/auth_session/
+tests/whatsapp-voip-dashboard/recordings/
+tests/whatsapp-voip-dashboard/transcripts/
+tests/whatsapp-voip-dashboard/gemini-config.json
+
