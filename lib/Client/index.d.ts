@@ -1,6 +1,13 @@
 import { EventEmitter } from 'events'
 import { Readable } from 'stream'
-import { AuthenticationState, proto, AnyMessageContent, MiscMessageGenerationOptions, GroupMetadata } from '../Types'
+import { AuthenticationState, DisconnectReason, proto, AnyMessageContent, MiscMessageGenerationOptions, GroupMetadata } from '../Types'
+import { PluginManager } from '../Plugins'
+import { VoipRealtimeBridge, createVoipRealtimeBridge, VoipRealtimeBridgeOptions } from '../VoIP/bridge'
+
+export { DisconnectReason, PluginManager, VoipRealtimeBridge, createVoipRealtimeBridge }
+export declare const audioUtils: Record<string, any>
+export declare const videoUtils: Record<string, any>
+export declare function mountVoipBrowserAssets(app: any, basePath?: string): { basePath: string; scripts: string[] }
 
 export declare const Events: {
     readonly INIT: 'init'
@@ -12,11 +19,14 @@ export declare const Events: {
     readonly CONNECTED: 'connected'
     readonly DISCONNECTED: 'disconnected'
     readonly LOGGED_OUT: 'logged.out'
+    readonly CREDS_UPDATE: 'creds.update'
     readonly MESSAGE_RECEIVED: 'message.received'
     readonly MESSAGE_SENT: 'message.sent'
     readonly MESSAGE_UPDATE: 'message.update'
     readonly MESSAGE_DELETE: 'message.delete'
     readonly MESSAGE_REACTION: 'message.reaction'
+    readonly MESSAGE_RECEIPT_UPDATE: 'message.receipt.update'
+    readonly MESSAGE_MEDIA_UPDATE: 'message.media.update'
     readonly BROADCAST_MESSAGE: 'message.broadcast'
     readonly NOTIFICATION: 'notification'
     readonly HISTORY_SYNC: 'history.sync'
@@ -25,18 +35,36 @@ export declare const Events: {
     readonly CONTACTS_UPSERT: 'contacts.upsert'
     readonly CONTACTS_UPDATE: 'contacts.update'
     readonly BLOCKLIST_UPDATE: 'blocklist.update'
+    readonly LID_MAPPING_UPDATE: 'lid.mapping.update'
     readonly CALL_INCOMING: 'call.incoming'
     readonly CALL: 'call.incoming'
     readonly CALL_STATUS: 'call.status'
     readonly CALL_UPDATED: 'call.updated'
+    readonly CALL_CREATED: 'call.created'
+    readonly CALL_RINGING: 'call.ringing'
+    readonly CALL_CONNECTED: 'call.connected'
+    readonly CALL_ENDED: 'call.ended'
+    readonly EVENT_RESPONSE: 'event.response'
     readonly GROUP_PARTICIPANTS_UPDATE: 'group.participants.update'
     readonly GROUP_UPDATE: 'group.update'
     readonly GROUPS_UPDATE: 'group.update'
     readonly GROUP_UPSERT: 'group.upsert'
     readonly GROUPS_UPSERT: 'group.upsert'
     readonly GROUP_MEMBER_TAG_UPDATE: 'group.member_tag.update'
+    readonly GROUP_JOIN_REQUEST: 'group.join_request'
+    readonly COMMUNITY_OWNER_UPDATE: 'community.owner.update'
+    readonly CHANNEL_REACTION: 'channel.reaction'
+    readonly CHANNEL_VIEW: 'channel.view'
+    readonly CHANNEL_SETTINGS_UPDATE: 'channel.settings.update'
+    readonly CHANNEL_PARTICIPANTS_UPDATE: 'channel.participants.update'
+    readonly LABEL_EDIT: 'label.edit'
+    readonly LABEL_ASSOCIATION: 'label.association'
+    readonly SETTINGS_UPDATE: 'settings.update'
+    readonly LIMIT_SHARING_UPDATE: 'limit.sharing.update'
+    readonly CHAT_UPSERT: 'chat.upsert'
     readonly CHAT_UPDATE: 'chat.update'
     readonly CHAT_DELETE: 'chat.delete'
+    readonly CHAT_LOCK: 'chat.lock'
     readonly ERROR: 'error'
 }
 
@@ -215,6 +243,10 @@ export interface WaClientOptions {
     maxReconnectAttempts?: number
     syncFullHistory?: boolean
     markOnlineOnConnect?: boolean
+    cleanSessionOnLogout?: boolean
+    validateRecipient?: boolean
+    voip?: boolean | { autoInit?: boolean; enableLogs?: boolean; idleDestroyMs?: number; prewarmOnOffer?: boolean; [key: string]: any }
+    plugins?: any[]
     socketOptions?: Record<string, any>
     environment?: [string, string, string] | string[]
     waVersion?: [number, number, number] | number[]
@@ -410,11 +442,14 @@ export declare class CallContext extends EventEmitter {
     id: string
     callId: string
     from: string
+    chatId: string
     fromNumber: string
     direction: string
     isVideo: boolean
+    isGroup: boolean
     status: string
     startTime: number
+    date: Date
     connectedTime: number | null
     rawNode: any | null
     instance: any | null
@@ -423,6 +458,11 @@ export declare class CallContext extends EventEmitter {
 
     get isConnected(): boolean
     get isEnded(): boolean
+    get peer(): any | null
+    get caller(): any | null
+    get state(): number | string
+    get isVideoPaused(): boolean
+    get telemetry(): any | null
     get isLocalVideoEnabled(): boolean
     get isRemoteVideoEnabled(): boolean
     get isSharingScreen(): boolean
@@ -430,14 +470,25 @@ export declare class CallContext extends EventEmitter {
     get isRecording(): boolean
     get recordingPath(): string | null
 
-    accept(options?: { isVideo?: boolean; audioOnly?: boolean; durationMs?: number; audioSource?: any }): Promise<any>
+    accept(options?: { isVideo?: boolean; audioOnly?: boolean; durationMs?: number; audioSource?: any; videoOrientation?: string; videoQuarterTurn?: number; videoWidth?: number; videoHeight?: number; [key: string]: any }): Promise<this>
     reject(reason?: number | string): Promise<void>
     hangup(): Promise<void>
     end(): Promise<void>
+    waitForEnd(): Promise<string>
     mute(muted: boolean): any
     playAudio(audioPathOrBuffer: string | Buffer): Promise<any>
+    playFile(filePath: string): any
     pushAudio(audioData: Float32Array | Int16Array | Buffer | number[], options?: any): void
-    pushVideo(frameBuffer: Uint8Array | Buffer, width: number, height: number): void
+    clearAudioQueue(): void
+    getRxStream(options?: { format?: 'int16' | 'float32' | 'pcm_s16le' }): Readable
+    getTxStream(options?: { format?: 'int16' | 'float32' | 'pcm_s16le' }): Readable
+    setInputVolume(gain: number): void
+    setOutputVolume(gain: number): void
+    pauseAudio(): void
+    resumeAudio(): void
+    setVideoFps(fps: number): void
+    setVadOptions(options?: { thresholdDbfs?: number; silenceTimeoutMs?: number; speechDebounceFrames?: number; enabled?: boolean }): void
+    pushVideo(frameBuffer: Uint8Array | Buffer, width: number, height: number, orientation?: number): void
     pushVideoRgba(rgbaBuffer: Uint8Array | Uint8ClampedArray | Buffer, width: number, height: number): void
     enableVideo(): CallVideoState | undefined
     upgradeToVideo(): CallVideoState | undefined
@@ -802,6 +853,17 @@ export declare class MessageManager {
     star(jid: string, messageKey: proto.IMessageKey, starred?: boolean): Promise<any>
     unstar(jid: string, messageKey: proto.IMessageKey): Promise<any>
     getMessages(oldMsg: any, limit?: number): Promise<any>
+    sendInteractive(jid: string, interactiveOrBuilder: InteractiveMessage | any, options?: any): Promise<proto.WebMessageInfo | undefined>
+    sendEvent(jid: string, eventOrBuilder: EventBuilder | any, options?: any): Promise<proto.WebMessageInfo | undefined>
+    sendEventResponse(jid: string, eventCreationMessageKey: proto.IMessageKey | any, response: string | number, extraGuestCount?: number): Promise<proto.WebMessageInfo | undefined>
+    cancelEvent(jid: string, eventKey: proto.IMessageKey | any): Promise<proto.WebMessageInfo | undefined>
+    relayMessage(jid: string, message: proto.IMessage, options?: any): Promise<string>
+    sendReceipt(jid: string, participant: string | undefined, messageIds: string[], type?: any): Promise<void>
+    sendReceipts(keys: (proto.IMessageKey | any)[], type?: any): Promise<void>
+    updateMediaMessage(message: any): Promise<any>
+    requestPlaceholderResend(messageKey: proto.IMessageKey | any): Promise<any>
+    drainPendingMessages(): Promise<any>
+    upsertMessage(msg: any, type?: string): Promise<void>
 }
 
 export declare class GroupManager {
@@ -821,16 +883,35 @@ export declare class GroupManager {
     getInviteCode(groupJid: string): Promise<string>
     revokeInviteCode(groupJid: string): Promise<string>
     joinWithCode(inviteCode: string): Promise<string>
+    getInviteInfo(code: string): Promise<GroupMetadata>
+    acceptInviteV4(key: string | proto.IMessageKey, inviteMessage: any): Promise<string>
+    revokeInviteV4(groupJid: string, invitedJid: string): Promise<boolean>
     setSubject(groupJid: string, subject: string): Promise<void>
     updateName(groupJid: string, subject: string): Promise<void>
     setDescription(groupJid: string, description: string): Promise<void>
     updateDescription(groupJid: string, description: string): Promise<void>
     setAnnounceOnly(groupJid: string, announceOnly?: boolean): Promise<void>
     setLocked(groupJid: string, locked?: boolean): Promise<void>
+    toggleEphemeral(groupJid: string, ephemeralExpiration: number): Promise<void>
+    setEphemeral(groupJid: string, ephemeralExpiration: number): Promise<void>
+    setMemberAddMode(groupJid: string, mode: 'admin_add' | 'all_member_add'): Promise<void>
+    setJoinApprovalMode(groupJid: string, mode: 'on' | 'off' | boolean): Promise<void>
+    setMembershipApprovalMode(groupJid: string, mode: 'on' | 'off' | boolean): Promise<void>
+    getPendingParticipants(groupJid: string): Promise<any[]>
+    getJoinRequests(groupJid: string): Promise<any[]>
+    approvePendingParticipants(groupJid: string, participants: string | string[]): Promise<any[]>
+    rejectPendingParticipants(groupJid: string, participants: string | string[]): Promise<any[]>
+    updatePendingParticipants(groupJid: string, participants: string | string[], action: 'approve' | 'reject'): Promise<any[]>
+    updatePermissions(groupJid: string, policies: Record<string, any>): Promise<Record<string, any>>
+    getAdminJids(groupJid: string): Promise<string[]>
+    getAdmins(groupJid: string): Promise<string[]>
+    getParticipants(groupJid: string): Promise<any[]>
     mentionAll(groupJid: string, textOrContent: string | any, options?: any): Promise<proto.WebMessageInfo | undefined>
-    getAllGroups(): Promise<Record<string, GroupMetadata>>
+    getAllGroups(): Promise<GroupMetadata[]>
     getProfilePicture(groupJid: string, highRes?: boolean): Promise<string | null>
-    updateMemberLabel(groupJid: string, memberJid: string, label: string): Promise<any>
+    updatePicture(groupJid: string, imageSource: any): Promise<void>
+    removePicture(groupJid: string): Promise<void>
+    updateMemberLabel(groupJid: string, label: string): Promise<any>
 }
 
 export declare class ChannelManager {
@@ -844,16 +925,25 @@ export declare class ChannelManager {
     unfollow(channelJid: string): Promise<any>
     mute(channelJid: string, duration?: number): Promise<any>
     unmute(channelJid: string): Promise<any>
+    toggleMute(channelJid: string, mute: boolean): Promise<any>
     listSubscribed(): Promise<any[]>
     getAllNewsletters(): Promise<any[]>
     fetchMessages(channelJid: string, count?: number, sinceTimestamp?: number): Promise<proto.WebMessageInfo[]>
-    fetchReactions(channelJid: string, messageServerId: string): Promise<any>
+    fetchMessage(channelJid: string, messageServerId: string | number): Promise<any>
+    fetchReactions(channelJid: string, messageServerId: string | number): Promise<any>
+    reactMessage(channelJid: string, serverId: string | number, reaction?: string): Promise<void>
+    getSubscribers(channelJid: string): Promise<any>
+    getAdminCount(channelJid: string): Promise<number>
+    changeOwner(channelJid: string, newOwnerJid: string): Promise<void>
+    demoteAdmin(channelJid: string, userJid: string): Promise<void>
+    subscribeUpdates(channelJid: string): Promise<any>
     setName(channelJid: string, name: string): Promise<any>
     updateName(channelJid: string, name: string): Promise<any>
     setDescription(channelJid: string, description: string): Promise<any>
     updateDescription(channelJid: string, description: string): Promise<any>
     updatePicture(channelJid: string, picture: string | Buffer | any): Promise<any>
     setPicture(channelJid: string, picture: string | Buffer | any): Promise<any>
+    removePicture(channelJid: string): Promise<any>
     update(channelJid: string, data?: { name?: string; description?: string; picture?: string | Buffer | any }): Promise<any[]>
     updateReactionMode(channelJid: string, mode?: 'ALL' | 'BASIC' | 'NONE'): Promise<any>
     setReactionMode(channelJid: string, mode?: 'ALL' | 'BASIC' | 'NONE'): Promise<any>
@@ -883,20 +973,33 @@ export declare class PrivacyManager {
     block(jid: string): Promise<void>
     unblock(jid: string): Promise<void>
     getBlocklist(): Promise<string[]>
+    getSettings(force?: boolean): Promise<any>
+    fetchSettings(force?: boolean): Promise<any>
     setLastSeen(privacy: 'all' | 'contacts' | 'contact_blacklist' | 'none'): Promise<void>
     setOnline(privacy: 'all' | 'match_last_seen'): Promise<void>
     setProfilePicture(privacy: 'all' | 'contacts' | 'contact_blacklist' | 'none'): Promise<void>
     setAbout(privacy: 'all' | 'contacts' | 'contact_blacklist' | 'none'): Promise<void>
     setReadReceipts(enabled: boolean): Promise<void>
+    setGroupsAdd(privacy: 'all' | 'contacts' | 'contact_blacklist'): Promise<void>
+    setCalls(privacy: 'all' | 'known'): Promise<void>
+    setMessages(privacy: string): Promise<void>
+    setDefaultDisappearingMode(ephemeral: number): Promise<void>
+    setDisableLinkPreviews(isPreviewsDisabled: boolean): Promise<void>
+    getDisappearingDuration(...jids: string[]): Promise<any>
+    getPrivacyTokens(jids: string[]): Promise<any>
 }
 
 export declare class UserManager {
     constructor(client: WaClient)
     getMetadata(jid: string): Promise<any>
     isOnWhatsApp(phoneOrJid: string): Promise<{ exists: boolean; jid: string } | null>
+    isOnWhatsAppBatch(...phones: string[]): Promise<{ exists: boolean; jid: string }[]>
     resolveJid(jidOrPhone: string, fetchIfMissing?: boolean): Promise<string>
     getPnForLid(lidJid: string, fetchIfMissing?: boolean): Promise<string | null>
     getLidForPn(pnJid: string, fetchIfMissing?: boolean): Promise<string | null>
+    storeLidPnMapping(pn: string, lid: string): Promise<boolean>
+    getDevices(jids: string[], useCache?: boolean, ignoreZeroDevices?: boolean): Promise<any[]>
+    getBotList(): Promise<any>
     getBusinessProfile(jid: string): Promise<any>
     getStatus(jid: string): Promise<any>
     getProfilePicture(jid: string, highRes?: boolean): Promise<string | null>
@@ -922,6 +1025,15 @@ export declare class ChatManager {
     unarchive(jid: string): Promise<void>
     setFavorite(jid: string, isFavorite?: boolean): Promise<void>
     setChatNote(jid: string, note: string): Promise<void>
+    removeChatNote(jid: string): Promise<void>
+    markRead(jid: string, lastMessages?: any): Promise<void>
+    markUnread(jid: string, lastMessages?: any): Promise<void>
+    delete(jid: string, lastMessages?: any): Promise<void>
+    clear(jid: string, lastMessages?: any): Promise<void>
+    clearMessage(jid: string, key: proto.IMessageKey | any, timestamp: number): Promise<void>
+    deleteForMe(jid: string, key: proto.IMessageKey | any, timestamp: number, deleteMedia?: boolean): Promise<void>
+    modify(mod: any, jid?: string): Promise<void>
+    resyncAppState(collections: any, isInitialSync?: boolean): Promise<void>
 }
 
 export declare class VoipManager {
@@ -931,9 +1043,18 @@ export declare class VoipManager {
     get activeCall(): CallContext | null
     clearActiveCall(): void
     listScreens(forceRefresh?: boolean): Promise<ScreenMonitorInfo[]>
-    acceptCall(callId: string, from: string, options?: { isVideo?: boolean; audioOnly?: boolean; durationMs?: number; audioSource?: any }): Promise<CallContext>
+    acceptCall(callId: string, from: string, options?: { isVideo?: boolean; audioOnly?: boolean; durationMs?: number; audioSource?: any; videoOrientation?: string; videoQuarterTurn?: number; videoWidth?: number; videoHeight?: number; [key: string]: any }): Promise<CallContext>
+    answerCall(callId: string, from: string, options?: { isVideo?: boolean; audioOnly?: boolean; durationMs?: number; audioSource?: any; videoOrientation?: string; videoQuarterTurn?: number; videoWidth?: number; videoHeight?: number; [key: string]: any }): Promise<CallContext>
     rejectCall(callId: string, from: string, reason?: number | string): Promise<void>
     reject(callOrId: { id: string; from: string } | string, fromOrReason?: string | number, reason?: number | string): Promise<void>
+    createCallLink(type?: 'audio' | 'video', event?: any, timeoutMs?: number): Promise<string | undefined>
+    offerCall(toJid: string, isVideo?: boolean): Promise<{ id: string; to: string; callKey: Buffer }>
+    terminateCall(callId: string, callFrom: string, reason?: string): Promise<void>
+    getRelayTokens(): Promise<any>
+    getVoIPRelayTokens(): Promise<any>
+    getEngine(): Promise<any>
+    destroy(): void
+    createRealtimeBridge(io: any, options?: VoipRealtimeBridgeOptions): VoipRealtimeBridge
 }
 
 export declare class BusinessManager {
@@ -961,22 +1082,54 @@ export declare class BusinessManager {
     getCatalog(options?: { jid?: string; limit?: number; cursor?: string }): Promise<any>
     getCollections(merchantJid?: string, limit?: number): Promise<any>
     getOrderDetails(orderId: string, orderToken: string): Promise<any>
+    saveQuickReply(quickReply: any): Promise<void>
+    addOrEditQuickReply(quickReply: any): Promise<void>
+    removeQuickReply(timestampOrId: string | number): Promise<void>
 }
 
 export declare class CommunityManager {
     constructor(client: WaClient)
     create(subject: string, description?: string): Promise<any>
     getMetadata(communityJid: string): Promise<any>
+    getAllCommunities(): Promise<Record<string, GroupMetadata>>
+    fetchAllParticipating(): Promise<Record<string, GroupMetadata>>
     createSubgroup(communityJid: string, subject: string, participants?: string[]): Promise<any>
     linkSubgroup(communityJid: string, groupJid: string): Promise<any>
     unlinkSubgroup(communityJid: string, groupJid: string): Promise<any>
     getSubgroups(communityJid: string): Promise<any>
+    fetchSubGroups(communityJid: string): Promise<any>
+    getSubGroupsDetailed(communityJid: string): Promise<any>
     leave(communityJid: string): Promise<any>
     setName(communityJid: string, subject: string): Promise<any>
+    setDescription(communityJid: string, description: string): Promise<any>
+    updateParticipants(communityJid: string, participants: string[], action?: 'add' | 'remove' | 'promote' | 'demote'): Promise<any>
+    addParticipants(communityJid: string, participants: string[]): Promise<any>
+    removeParticipants(communityJid: string, participants: string[]): Promise<any>
+    promote(communityJid: string, participants: string[]): Promise<any>
+    demote(communityJid: string, participants: string[]): Promise<any>
+    getInviteCode(communityJid: string): Promise<string | undefined>
+    revokeInviteCode(communityJid: string): Promise<string | undefined>
+    joinWithCode(inviteCode: string): Promise<string | undefined>
+    getInviteInfo(inviteCode: string): Promise<GroupMetadata>
+    acceptInviteV4(key: string | proto.IMessageKey, inviteMessage: any): Promise<string>
+    revokeInviteV4(communityJid: string, invitedJid: string): Promise<boolean>
+    updateSetting(communityJid: string, setting: 'announcement' | 'not_announcement' | 'locked' | 'unlocked'): Promise<void>
+    setAnnounceOnly(communityJid: string, announceOnly?: boolean): Promise<void>
+    setLocked(communityJid: string, locked?: boolean): Promise<void>
+    setMemberAddMode(communityJid: string, mode: 'admin_add' | 'all_member_add'): Promise<void>
+    setJoinApprovalMode(communityJid: string, mode: 'on' | 'off' | boolean): Promise<void>
+    setMembershipApprovalMode(communityJid: string, mode: 'on' | 'off' | boolean): Promise<void>
+    getPendingParticipants(communityJid: string): Promise<any[]>
+    approvePendingParticipants(communityJid: string, participants: string | string[]): Promise<any[]>
+    rejectPendingParticipants(communityJid: string, participants: string | string[]): Promise<any[]>
+    updatePendingParticipants(communityJid: string, participants: string | string[], action: 'approve' | 'reject'): Promise<any[]>
+    toggleEphemeral(communityJid: string, ephemeralExpiration: number): Promise<void>
+    updatePermissions(communityJid: string, policies: Record<string, any>): Promise<Record<string, any>>
 }
 
 export declare class LabelManager {
     constructor(client: WaClient)
+    add(label: any): Promise<any>
     create(name: string, color?: number, predefinedId?: number): Promise<any>
     createLabel(name: string, color?: number, predefinedId?: number): Promise<any>
     update(id: string, name: string, color?: number, predefinedId?: number): Promise<any>
@@ -997,6 +1150,7 @@ export declare class StoriesManager {
     constructor(client: WaClient)
     send(jids: string[], content: any, options?: { sendMentions?: boolean; backgroundColor?: string; font?: number; [key: string]: any }): Promise<any>
     delete(msgKey: any): Promise<any>
+    react(msgKey: any, reaction?: string): Promise<any>
 }
 
 export interface NormalizedContact {
@@ -1025,6 +1179,8 @@ export declare class ContactManager {
     clear(): void
     normalize(rawMessage: any, options?: { enrich?: boolean }): Promise<NormalizedContact | null>
     enrich(jid: string): Promise<NormalizedContact | null>
+    addOrEdit(jid: string, contact: any): Promise<void>
+    remove(jid: string): Promise<void>
 }
 
 export declare class JidNormalizer {
@@ -1115,8 +1271,47 @@ export declare class WaClient extends EventEmitter {
     constructor(options?: WaClientOptions)
 
     connect(): Promise<this>
-    disconnect(): Promise<void>
-    logout(): Promise<void>
+    disconnect(options?: { destroy?: boolean }): Promise<void>
+    reconnect(): Promise<this>
+    restart(): Promise<this>
+    destroy(): Promise<void>
+    logout(options?: string | { reconnect?: boolean; reason?: string }): Promise<void>
+
+    // Plugins & Middlewares
+    use(plugin: any, options?: any): this
+    registerMiddleware(hook: 'beforeSendMessage' | 'afterSendMessage' | 'beforeRecvMessage' | 'afterRecvMessage' | 'connectionUpdate', fn: Function): () => void
+    hasPlugin(name: string): boolean
+    getPlugin(name: string): any
+    listPlugins(): Array<{ name: string; registeredAt: number; version: string; description: string }>
+    get plugins(): PluginManager | null
+
+    // Session, Signal & Protocol Escape Hatches
+    isOnWhatsAppBatch(...phones: string[]): Promise<{ exists: boolean; jid: string }[]>
+    repairSession(jid: string): Promise<void>
+    assertSessions(jids: string | string[], force?: boolean): Promise<boolean>
+    waitForConnectionUpdate(check: (u: any) => boolean | undefined, timeoutMs?: number): Promise<void>
+    waitForConnected(timeoutMs?: number): Promise<boolean>
+    query(node: any, timeoutMs?: number): Promise<any>
+    sendNode(node: any): Promise<void>
+    executeUSyncQuery(usyncQuery: any): Promise<any>
+    executeWMexQuery(variables: any, queryId: string, dataPath?: string): Promise<any>
+    uploadPreKeys(count?: number): Promise<void>
+    uploadPreKeysToServerIfRequired(): Promise<void>
+    rotateSignedPreKey(): Promise<void>
+    cleanDirtyBits(type: string, fromTimestamp?: number | string): Promise<void>
+
+    // VoIP shortcuts
+    call(phoneNumber: string, options?: any): Promise<CallContext>
+    callVideo(phoneNumber: string, options?: any): Promise<CallContext>
+    acceptCall(callId: string, from: string, options?: any): Promise<CallContext>
+    answerCall(callId: string, from: string, options?: any): Promise<CallContext>
+    rejectCall(callId: string, from: string, reason?: number | string): Promise<void>
+    clearActiveCall(): void
+    createCallLink(type?: 'audio' | 'video', event?: any, timeoutMs?: number): Promise<string | undefined>
+    get activeCall(): CallContext | null
+
+    decryptEventResponse(encEventResponse: any, options?: any): Promise<any>
+    getAggregateResponsesInEventMessage(eventParams: any): any
     setHistorySyncOptions(options?: {
         lastMessageOnly?: boolean
         filterStatus?: 'all' | 'read' | 'unread' | string

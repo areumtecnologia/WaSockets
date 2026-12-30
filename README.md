@@ -532,7 +532,7 @@ call.on('ended', (reason, summary) => console.log('Resumo:', summary));
 | Import | Conteúdo |
 | :--- | :--- |
 | `@areumtecnologia/wasockets` | `makeWASocket`, `WaClient`, `audioUtils`, `videoUtils`, `VoipRealtimeBridge`, `mountVoipBrowserAssets` e demais utilitários. |
-| `@areumtecnologia/wasockets/client` | Camada de alto nível `WaClient`, `Events`, `CallContext`, `MessageContext`, builders e adaptadores de armazenamento. |
+| `@areumtecnologia/wasockets/client` | Camada de alto nível `WaClient`, `Events`, `CallContext`, `MessageContext`, builders, adaptadores de armazenamento, `VoipRealtimeBridge`, `audioUtils`, `videoUtils`, `DisconnectReason` e `PluginManager`. |
 | `@areumtecnologia/wasockets/voip-bridge` | `VoipRealtimeBridge` / `createVoipRealtimeBridge(clientOrSock, io, opts)` para conectar `WaClient` ou `makeWASocket` a Socket.IO/WebSocket com reidratação automática. |
 | `@areumtecnologia/wasockets/voip-browser` | `mountVoipBrowserAssets(app, '/wasockets-voip')` e caminhos dos scripts reutilizáveis de navegador (`video-utils.js`, `audio-pipeline.js`, `video-pipeline.js`). |
 
@@ -617,8 +617,16 @@ interface WaClientOptions {
     keepAlivePresenceIntervalMs?: number;
     /** Instância customizada de StorageAdapter (substitui storageType) */
     store?: any;
-    /** Tipo de armazenamento integrado - Padrão: 'memory' */
-    storageType?: 'memory' | 'file';
+    /** Opções de VoIP (lazy init padrão `{ autoInit: false }`, ou `{ autoInit: true }`, ou `false` para desabilitar) */
+    voip?: boolean | { autoInit?: boolean; enableLogs?: boolean; idleDestroyMs?: number; [key: string]: any };
+    /** Plugins instalados automaticamente e re-aplicados em cada reconexão */
+    plugins?: any[];
+    /** Limpar diretório de sessão automaticamente no logout/erro fatal - Padrão: true */
+    cleanSessionOnLogout?: boolean;
+    /** Resolver destinatários via onWhatsApp antes de enviar - Padrão: true */
+    validateRecipient?: boolean;
+    /** Tipo de armazenamento integrado - Padrão: 'smart' (HybridStorageAdapter) */
+    storageType?: 'smart' | 'memory' | 'file';
     /** Opções do storage ('storePath'/'basePath' para file, 'maxMessages'/'ttl' para memory) */
     storageOptions?: { basePath?: string; storePath?: string; maxMessages?: number; ttl?: number; [key: string]: any };
     /** Filtros de sincronização de histórico (status, última mensagem e período) */

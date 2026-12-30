@@ -1,6 +1,6 @@
 {
   "name": "@areumtecnologia/wasockets",
-  "version": "2.4.11",
+  "version": "2.5.0",
   "whatsappVersion": "2.3000.1060933001",
   "description": "Communication Library By areumtecnologia",
   "keywords": [],
@@ -108,6 +108,7 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/tests/whatsapp-voip-dashboard/",
+      "/tests/whatsapp-voip-dashboard-wac/",
       "/tests/baileys-caller-repo/",
       "/tests/whatsapp-cloud-calling/"
     ]

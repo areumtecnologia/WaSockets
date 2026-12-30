@@ -60,8 +60,8 @@ export declare class VoipRealtimeBridge extends EventEmitter {
 
     constructor(source: any, io: any, options?: VoipRealtimeBridgeOptions);
     attachSource(source: any): this;
-    dial(target: string, options?: { isVideo?: boolean; durationMs?: number; audioSource?: any }): Promise<any>;
-    acceptCall(callId: string, from: string, options?: { isVideo?: boolean; audioOnly?: boolean; durationMs?: number; audioSource?: any }): Promise<any>;
+    dial(target: string, options?: { isVideo?: boolean; durationMs?: number; audioSource?: any; videoOrientation?: string; videoQuarterTurn?: number; videoWidth?: number; videoHeight?: number; [key: string]: any }): Promise<any>;
+    acceptCall(callId: string, from: string, options?: { isVideo?: boolean; audioOnly?: boolean; durationMs?: number; audioSource?: any; videoOrientation?: string; videoQuarterTurn?: number; videoWidth?: number; videoHeight?: number; [key: string]: any }): Promise<any>;
     rejectCall(callId: string, from: string, reason?: number | string): Promise<void>;
     hangup(reason?: string): Promise<void>;
     clearActiveCall(): Promise<void>;
